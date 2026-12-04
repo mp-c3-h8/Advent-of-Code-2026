@@ -1,7 +1,7 @@
 import os.path
 import os
 import sys
-from more_itertools import grouper
+from math import ceil
 
 dir_path = os.path.dirname(os.path.realpath(__file__))
 sys.path.append(os.path.join(dir_path, '..', 'utils'))
@@ -11,15 +11,18 @@ from utils import timed  # noqa
 def reprint(barcode: str) -> int:
     n = len(barcode)
     for length in range(1, n+1):
-        instructions = ["?"] * length
-        for block in grouper(barcode, length, incomplete="fill", fillvalue="?"):
-            for pos in range(length):
-                if block[pos] == "?":  # joker
+        for pos in range(length):
+            instruction = "?"
+            for b in range(ceil(n/length)):
+                index = b*length + pos
+                if index >= n:
                     continue
-                if instructions[pos] == "?":  # position pos must be color block[pos]
-                    instructions[pos] = block[pos]
+                if barcode[index] == "?":  # joker
                     continue
-                if instructions[pos] != block[pos]:
+                if instruction == "?":  # position pos must be color block[pos]
+                    instruction = barcode[index]
+                    continue
+                if instruction != barcode[index]:
                     break
             else:
                 # no break happened: current block passed the tests, keep on going
