@@ -22,11 +22,11 @@ def reprint(barcode: str) -> int:
                 if instructions[pos] != block[pos]:
                     break
             else:
-                # all positions in current block passed the tests, keep on going
+                # no break happened: current block passed the tests, keep on going
                 continue
             break
         else:
-            # all blocks passed the tests, return length
+            # no break happened: all blocks passed the tests, return length
             return length
     raise ValueError
 
