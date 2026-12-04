@@ -11,9 +11,10 @@ from utils import timed  # noqa
 def reprint(barcode: str) -> int:
     n = len(barcode)
     for length in range(1, n+1):
+        num_blocks = ceil(n/length)
         for pos in range(length):
             instruction = "?"
-            for b in range(ceil(n/length)):
+            for b in range(num_blocks):
                 index = b*length + pos
                 if index >= n:
                     continue
@@ -25,11 +26,11 @@ def reprint(barcode: str) -> int:
                 if instruction != barcode[index]:
                     break
             else:
-                # no break happened: current block passed the tests, keep on going
+                # no break happened: current position passed the tests, keep on going
                 continue
             break
         else:
-            # no break happened: all blocks passed the tests, return length
+            # no break happened: all positions passed the tests, return length
             return length
     raise ValueError
 
