@@ -22,7 +22,7 @@ def number_of_squares(data: str) -> int:
     # iterate rows and for every pair of trees try to fit a square in positive y direction (down)
     for y1, row in enumerate(tree_x_per_row):
         for x1, x2 in combinations(row, 2):
-            side = x2 - x1
+            side = abs(x2-x1)
             y2 = y1 + side
             if y2 >= dimy:
                 continue
