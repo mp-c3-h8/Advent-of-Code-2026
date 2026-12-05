@@ -2,8 +2,6 @@ import os.path
 import os
 import sys
 from typing import Callable
-from itertools import product
-from functools import reduce
 from collections import deque
 
 dir_path = os.path.dirname(os.path.realpath(__file__))
@@ -49,24 +47,14 @@ def bksp() -> Button:
     return div(10)
 
 
-def max_three_pushes(buttons: list[Button]) -> int:
+def reachable_numbers(buttons: list[Button], max_pushes: int | None = None) -> int:
     seen = set()
-    for i in range(4):
-        for subset in product(buttons, repeat=i):
-            val = reduce(lambda x, f: f(x), subset, 0)
-            seen.add(val)
-    return sum(seen)
-
-
-def every_reachable_number(buttons: list[Button]) -> int:
-    seen = set()
-    q = deque([0])
+    q = deque([(0, 0)])
     while q:
-        val = q.popleft()
+        val, pushes = q.popleft()
 
-        if val in seen:
-            continue
-        seen.add(val)
+        if pushes == max_pushes:
+            break
 
         for button in buttons:
             new_val = button(val)
@@ -74,7 +62,8 @@ def every_reachable_number(buttons: list[Button]) -> int:
                 continue
             if new_val in seen:
                 continue
-            q.append(new_val)
+            seen.add(new_val)
+            q.append((new_val, pushes+1))
     return sum(seen)
 
 
@@ -88,10 +77,10 @@ def main() -> None:
     buttons = [mul(9), replace(0, 5), replace(1, 9), mul(6), append(9), div(2), append(6), octal(), bksp()]
     # buttons = [append(9), mul(9), div(2), replace(1, 9), octal(), bksp()] # example
 
-    p1 = max_three_pushes(buttons)
+    p1 = reachable_numbers(buttons, 3)
     print("Part 1:", p1)
 
-    p2 = every_reachable_number(buttons)
+    p2 = reachable_numbers(buttons)
     print("Part 2:", p2)
 
 
