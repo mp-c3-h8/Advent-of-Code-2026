@@ -86,7 +86,7 @@ def main() -> None:
 
     # skipping a parser for now
     buttons = [mul(9), replace(0, 5), replace(1, 9), mul(6), append(9), div(2), append(6), octal(), bksp()]
-    # buttons = [append(9), mul(9), div(2), replace(1, 9), octal(), bksp()]
+    # buttons = [append(9), mul(9), div(2), replace(1, 9), octal(), bksp()] # example
 
     p1 = max_three_pushes(buttons)
     print("Part 1:", p1)
