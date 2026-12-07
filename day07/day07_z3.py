@@ -13,12 +13,9 @@ def solve(data: str) -> tuple[str, str]:
     var = {}
 
     def create(name: str):
-        if name in var:
-            res = var[name]
-        else:
-            res = z3.RealVector(name, 2)
-            var[name] = res
-        return res
+        if name not in var:
+            var[name] = z3.RealVector(name, 2)
+        return var[name]
 
     for line in data.splitlines():
         split = line.split()
