@@ -45,7 +45,7 @@ def create_password2(data: str) -> str:
         # (otherwise we wouldnt need M, but M-1 steps)
         # those last M letters are given by the rule -> we can backtrack
         offset = k - (L-M) - 1  # relative position inside "M-Block" to account for reversing
-        next_k = M + M - 1 - offset
+        next_k = M + M - 1 - offset  # the rule inversed
         return letter_at_pos(next_k)
 
     pwd = "".join(map(letter_at_pos, range(start, start+length)))
