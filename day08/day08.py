@@ -33,6 +33,7 @@ def create_password2(data: str) -> str:
     # beware 1 indexing
     def letter_at_pos(k: int) -> str:
         if k <= s:
+            assert k > 0  # true by construction
             return seed[k-1]
         # len(string) after i iterations = len(seed) + 1 + 2 + ... + (i-1) + i = s + i*(i+1)/2
         # setting len(string) == k and solving for i gives M, the steps needed to get a length of at least k
