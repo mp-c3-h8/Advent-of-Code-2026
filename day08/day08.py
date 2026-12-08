@@ -28,22 +28,27 @@ def create_password2(data: str) -> str:
     splitted = data.split()
     seed, start, length = splitted[1], int(splitted[4]), int(splitted[7])
     start += 100_000_000_000_000
-    n = start + length - 1
     s = len(seed)
-    # len(pwd) = len(seed) + i(i+1)/2, i=step
-    steps_needed = ceil(-1/2 + sqrt((1+8*n-8*s)/4))
 
-    pwd = seed
-    # beware 0 indexing
-    # for i in range(steps_needed):
-    #     pwd += pwd[i:2*i+1][::-1]
-    #     i += 1
-    #     # if len(pwd) < 250:
-    #     #     print(*batched(pwd,8))
-    #     # print(len(pwd), ll(len(seed), i))
+    # beware 1 indexing
+    def letter_at_pos(k: int) -> str:
+        print(k)
+        if k <= s:
+            return seed[k-1]
+        # len(string) after i iterations = len(seed) + 1 + 2 + ... + (i-1) + i = s + i*(i+1)/2
+        # setting len(string) == k and solving for i gives M, the steps needed to get a length of at least k
+        M = ceil(-1/2 + sqrt((1+8*k-8*s)/4))
+        # we need M steps to include position k
+        # the string then has length L = s + 1 + 2 + ... + (M-1) + M
+        L = s + M*(M+1)//2
+        # the letter we are searching for is part of the last M letters
+        # (otherwise we wouldnt need M, but M-1 steps)
+        # those last M letters are given by the rule -> we can backtrack
+        offset = k - (L-M) - 1  # relative position inside "M-Block" to account for reversing
+        next_k = M + M - 1 - offset
+        return letter_at_pos(next_k)
 
-    print(steps_needed)
-    pwd = pwd[start-1:n]
+    pwd = "".join(letter_at_pos(k) for k in range(start, start+length))
 
     return pwd
 
