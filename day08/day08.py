@@ -48,7 +48,7 @@ def create_password2(data: str) -> str:
         next_k = M + M - 1 - offset
         return letter_at_pos(next_k)
 
-    pwd = "".join(letter_at_pos(k) for k in range(start, start+length))
+    pwd = "".join(map(letter_at_pos, range(start, start+length)))
 
     return pwd
 
