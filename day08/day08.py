@@ -10,16 +10,16 @@ from utils import timed  # noqa
 
 def create_password(data: str) -> str:
     splitted = data.split()
-    pwd, start, end = splitted[1], int(splitted[4]), int(splitted[7])
+    string, start, end = splitted[1], int(splitted[4]), int(splitted[7])
     n = start + end - 1
 
     i = 0
     # beware 0 indexing
-    while len(pwd) < n:
-        pwd += pwd[i:2*i+1][::-1]
+    while len(string) < n:
+        string += string[i:2*i+1][::-1]
         i += 1
 
-    pwd = pwd[start-1:n]
+    pwd = string[start-1:n]
 
     return pwd
 
@@ -32,7 +32,6 @@ def create_password2(data: str) -> str:
 
     # beware 1 indexing
     def letter_at_pos(k: int) -> str:
-        print(k)
         if k <= s:
             return seed[k-1]
         # len(string) after i iterations = len(seed) + 1 + 2 + ... + (i-1) + i = s + i*(i+1)/2
