@@ -45,40 +45,10 @@ def shortest_path_from_pos_to_shelter(region: Region, start: Pos) -> int:
     raise ValueError("No Solution found.")
 
 
-def explore_paths(region: Region) -> set[Pos]:
-    # floodfill to get all path tiles
-    robots = [pos for pos, tile in region.items() if tile == "@"]
-    seen: set[Pos] = set()
-
-    for robot in robots:
-        q = deque([robot])
-        while q:
-            pos = q.pop()
-
-            if pos in seen:
-                print("REALLY")
-                continue
-            seen.add(pos)
-
-            for d in (1, -1, 1j, -1j):
-                new_pos = pos + d
-                if region[new_pos] == "#":
-                    continue
-                if new_pos in seen:
-                    continue
-                q.append(new_pos)
-    return seen
-
-
+@timed()
 def all_shortest_path_to_shelter(region: Region) -> dict[Pos, int]:
-    robots = [pos for pos, tile in region.items() if tile == "@"]
-    all_shortest_paths = {pos: 0 for pos in robots}
-    all_path_tiles = explore_paths(region)
-
-    for pos in all_path_tiles:
-        all_shortest_paths[pos] = shortest_path_from_pos_to_shelter(region, pos)
-
-    return all_shortest_paths
+    return {pos: shortest_path_from_pos_to_shelter(region, pos)
+            for pos in (pos for pos, tile in region.items() if tile != "#")}
 
 
 type State = tuple[Pos, ...]  # robots pos
