@@ -18,6 +18,7 @@ type Item = tuple[int, int, int, State]  # prio,steps,count,state
 def create_regions(data: str) -> list[Region]:
     regions = []
     for region_str in data.split("\n\n"):
+        # faster: use int instead of complex, x+y*W, where W is dimx
         region = {x+1j*y: c for y, line in enumerate(region_str.splitlines()) for x, c in enumerate(line)}
         regions.append(region)
     return regions
@@ -45,20 +46,25 @@ def all_shortest_path_to_shelter(region: Region) -> dict[Pos, int]:
 
     return all_shortest_paths
 
-@timed()
+
 def shelter_robots_broadcast_mode(region: Region, shortest_paths_to_shelter: dict[Pos, int]) -> int:
     start_pos = tuple(pos for pos, tile in region.items() if tile == "@")
     state_init: State = start_pos
     item: Item = (0, 0, 0, state_init)  # prio,steps,count,state
     shortest_paths: dict[State, int] = {state_init: 0}
+    # precompute simultaneously move
+    adj = {pos: tuple(pos+d if region[pos+d] != "#" else pos for d in (1, -1, 1j, -1j))
+           for pos in region if region[pos] != "#"}
     seen: set[State] = set()
     q: list[Item] = [item]
     heapify(q)
 
-    i = k = 0
+    i = 0
     while q:
-        k += 1
         prio, steps, count, state = heappop(q)
+
+        # -steps: prioritize deeper states
+        steps = -steps
 
         if state in seen:
             continue
@@ -67,8 +73,7 @@ def shelter_robots_broadcast_mode(region: Region, shortest_paths_to_shelter: dic
         # are we done?
         # check is down below
 
-        for d in (1, -1, 1j, -1j):
-            new_state = tuple(new_pos if region[(new_pos := pos+d)] != "#" else pos for pos in state)
+        for new_state in zip(*[adj[pos] for pos in state]):
 
             if new_state in seen:
                 continue
@@ -81,12 +86,11 @@ def shelter_robots_broadcast_mode(region: Region, shortest_paths_to_shelter: dic
             heu = max(shortest_paths_to_shelter[pos] for pos in new_state)
             if heu == 0:
                 # all robots are sheltered
-                print(f"{new_steps=},{k=}")
                 return new_steps
 
             new_prio = new_steps + heu
             i += 1
-            heappush(q, (new_prio, new_steps, i, new_state))
+            heappush(q, (new_prio, -new_steps, i, new_state))
 
     raise ValueError("No Solution found.")
 
