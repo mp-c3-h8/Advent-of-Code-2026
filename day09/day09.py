@@ -2,6 +2,7 @@ import os.path
 import os
 import sys
 from collections import deque
+from termcolor import cprint
 
 
 dir_path = os.path.dirname(os.path.realpath(__file__))
@@ -37,9 +38,10 @@ def create_mainboard(data: str) -> Mainboard:
     return mb
 
 
-def deduce_traces(mb: Mainboard, p2: bool = False) -> Mainboard:
+def deduce_traces(mb: Mainboard, p2: bool = False) -> tuple[Mainboard, set[Pos]]:
     damaged: list[Pos] = [pos for pos, tile in mb.items() if tile == "."]
     q = deque(damaged)
+    deduced = set()
     while q:
         pos = q.pop()
 
@@ -76,12 +78,13 @@ def deduce_traces(mb: Mainboard, p2: bool = False) -> Mainboard:
 
         if len(candidates) == 1:
             mb[pos] = candidates.pop()
+            deduced.add(pos)
             q.extend(npos for dz in DIRS if (npos := pos+dz) in mb and mb[npos] == ".")
 
         if p2:  # revisit later
             q.appendleft(pos)
 
-    return mb
+    return mb, deduced
 
 
 # follow a pipe "from dot to dot"
@@ -106,14 +109,15 @@ def time_to_print(mb: Mainboard) -> int:
     return res
 
 
-def print_mb(mb: Mainboard) -> None:
+def print_mb(mb: Mainboard, ded_p1: set[Pos], ded_p2: set[Pos]) -> None:
     CHAR = {"-": "─", "F": "┌", "7": "┐", "|": "│", "L": "└", "J": "┘", "#": "■", ".": "."}
     dimy = max(int(z.imag) for z in mb.keys())
     dimx = max(int(z.real) for z in mb.keys())
     for y in range(dimy+1):
         for x in range(dimx+1):
             pos = x+1j*y
-            print(CHAR[mb[pos]], end="")
+            color = "red" if pos in ded_p1 else "blue" if pos in ded_p2 else "black"
+            cprint(CHAR[mb[pos]], color, end="")
         print()
 
 
@@ -125,13 +129,14 @@ def main() -> None:
 
     mb = create_mainboard(data)
 
-    mb = deduce_traces(mb)
+    mb, deduced_p1 = deduce_traces(mb)
     p1 = time_to_print(mb)
 
-    mb = deduce_traces(mb, True)
+    mb, deduced_p2 = deduce_traces(mb, True)
     p2 = time_to_print(mb)
 
-    print_mb(mb)
+    print_mb(mb, deduced_p1, deduced_p2)
+    print("black=given, red=p1, blue=p2")
     print("Part 1:", p1)
     print("Part 2:", p2)
 
