@@ -2,8 +2,6 @@ import os.path
 import os
 import sys
 from collections import deque
-from random import choice
-from termcolor import cprint
 
 
 dir_path = os.path.dirname(os.path.realpath(__file__))
@@ -14,7 +12,6 @@ type Pos = complex  # x + i*y, y downwards
 type Dir = complex  # 1,-1,1j,-1j
 type Tile = str
 type Mainboard = dict[Pos, Tile]
-type WarpMap = dict[tuple[Pos, Dir], tuple[Pos, Dir]]
 
 N, E, S, W = (-1j, 1, 1j, -1)
 DIRS = [N, E, S, W]
@@ -40,10 +37,10 @@ def create_mainboard(data: str) -> Mainboard:
     return mb
 
 
-def deduce_traces(mb: Mainboard, p2: bool = False) -> Mainboard:
+def deduce_traces(mb: Mainboard, p2: bool = False) -> tuple[Mainboard, int]:
     damaged: list[Pos] = [pos for pos, tile in mb.items() if tile == "."]
     q = deque(damaged)
-    deduced = []
+    num_deduced = 0
     while q:
         pos = q.pop()
 
@@ -64,27 +61,34 @@ def deduce_traces(mb: Mainboard, p2: bool = False) -> Mainboard:
             cand = CANDIDATES[dz][is_open]
             candidates.intersection_update(cand)
 
+        # try a tile
+        # if it creates a loop, discard that tile
+        # sufficient to deduce the whole board for part 2
         if p2 and len(candidates) == 2:
-            for tile in candidates.copy():
+            for tile in candidates:
                 ds = [d for d, is_open in TILE_DIR_OPEN[tile].items() if is_open == 1]
                 # TODO: nur ein d aus ds betrachten
+                done = False
                 for d in ds:
                     next_pos = pos+d
                     warp_pos = warp_to(mb, next_pos)
-                    if warp_pos == pos:
+                    if warp_pos == pos:  # loop
                         candidates -= {tile}
+                        done = True
                         break
+                if done:
+                    break
 
         if len(candidates) == 1:
-
             tile = candidates.pop()
             mb[pos] = tile
-            deduced.append((pos, tile))
+            num_deduced += 1
             q.extend(npos for dz in DIRS if (npos := pos+dz) in mb and mb[npos] == ".")
 
-    return mb
+    return mb, num_deduced
 
 
+# follow a pipe "from dot to dot"
 def warp_to(mb: Mainboard, pos: Pos) -> Pos | None:
     if pos not in mb or mb[pos] != ".":
         return None
@@ -112,90 +116,16 @@ def warp_to(mb: Mainboard, pos: Pos) -> Pos | None:
     return new_pos
 
 
-def deduce_closed_loop(mb: Mainboard) -> tuple[Mainboard, list[tuple[Pos, Tile]], frozenset[Pos]]:
-    # pick any starting point
-    all_starts = [pos for pos, tile in mb.items() if tile not in ".#"]
-    # start_pos = choice(all_starts)
-    start_pos = all_starts[0]
-
-    # pick any of the two possible direction
-    # TODO: make it random
-    start_dir = next(d for d, is_open in TILE_DIR_OPEN[mb[start_pos]].items() if is_open == 1)
-    damaged = {pos for pos, tile in mb.items() if tile == "."}
-    num_damaged = len(damaged)
-
-    # we follow the loop
-    # - until we end up at start_pos
-    # - deduced every damaged trace
-    q = deque([(start_pos, start_dir, [], frozenset())])
-    deduced = []
-    seen = frozenset()
-    best = 0
-    while q:
-        pos, direc, deduced, seen = q.pop()
-
-        if len(deduced) == num_damaged:
-            break
-
-        if best > 700:
-            break
-
-        if len(deduced) > best:
-            best = len(deduced)
-            print(f"best so far: {best} / {num_damaged} , len of q: {len(q)}")
-
-        new_pos = pos + direc
-        if new_pos in seen:
-            continue
-
-        # if new_pos not in mb:
-        #     # TODO: can this happen?
-        #     print(f"not in mb: {new_pos=}")
-        #     continue
-
-        new_tile = mb[new_pos]
-
-        # if new_tile == "#":  # wrong choice
-        #     # TODO: happens?
-        #     print(f"ran into #: {new_pos=}")
-        #     continue
-
-        new_seen = seen | {new_pos}
-        if new_tile != ".":
-            # tile is known, just follow
-            new_direc = next(d for d, is_open in TILE_DIR_OPEN[new_tile].items() if is_open == 1 and d != direc*-1)
-            q.append((new_pos, new_direc, deduced, new_seen))
-            continue
-
-        # pick a tile for new_pos
-        candidates = CANDIDATES[direc*-1][1].copy()
-        for dz in DIRS:
-            npos = new_pos + dz
-            if npos == pos:  # dont look back
-                continue
-            if npos not in mb:
-                is_open = 0
-            else:
-                ntile = mb[npos]
-                if ntile == ".":
-                    continue
-                is_open = TILE_DIR_OPEN[ntile][dz*-1]  # dz * -1 = 180° turn
-
-            cand = CANDIDATES[dz][is_open]
-            # print(f"{deduced=}, {new_pos=},{candidates=}, {cand}")
-            candidates.intersection_update(cand)
-        if len(candidates) == 0:  # our choice for this tile was wrong
-            continue
-
-        for cand in candidates:
-            new_deduced = deduced + [(new_pos, cand)]
-            new_direc = next(d for d, is_open in TILE_DIR_OPEN[cand].items() if is_open == 1 and d != direc*-1)
-            q.append((new_pos, new_direc, new_deduced, new_seen))
-
-    # update Mainboard
-    mb.update(deduced)
-
-    return mb, deduced, seen
+def deduce_closed_loop(mb: Mainboard) -> Mainboard:
+    num_damaged = sum(tile == "." for tile in mb.values())
+    sum_deduced = 0
+    for _ in range(100):
+        if num_damaged == sum_deduced:
+            return mb
+        mb, num_deduced = deduce_traces(mb, True)
+        sum_deduced += num_deduced
+    else:
+        raise ValueError("Max iterations reached.")
 
 
 def time_to_print(mb: Mainboard) -> int:
@@ -204,20 +134,14 @@ def time_to_print(mb: Mainboard) -> int:
     return res
 
 
-def print_mb(mb: Mainboard, deduced: list[tuple[Pos, Tile]] = [], seen: frozenset = frozenset()) -> None:
+def print_mb(mb: Mainboard) -> None:
     CHAR = {"-": "─", "F": "┌", "7": "┐", "|": "│", "L": "└", "J": "┘", "#": "■", ".": "."}
-    ded = dict(deduced)
     dimy = max(int(z.imag) for z in mb.keys())
     dimx = max(int(z.real) for z in mb.keys())
     for y in range(dimy+1):
         for x in range(dimx+1):
             pos = x+1j*y
-            if pos in ded:
-                cprint(CHAR[ded[pos]], "red", end="")
-            elif pos in seen:
-                cprint(CHAR[mb[pos]], "white", end="")
-            else:
-                cprint(CHAR[mb[pos]], "black", end="")
+            print(CHAR[mb[pos]], end="")
         print()
 
 
@@ -229,22 +153,15 @@ def main() -> None:
 
     mb = create_mainboard(data)
 
-    mb = deduce_traces(mb)
+    mb, num_deduced = deduce_traces(mb)
     p1 = time_to_print(mb)
-    print("Part 1:", p1)
 
-    mb = deduce_traces(mb, True)
-    mb = deduce_traces(mb, True)
-    mb = deduce_traces(mb, True)
-    mb = deduce_traces(mb, True)
-    mb = deduce_traces(mb, True)
-
-    # mb, deduced, seen = deduce_closed_loop(mb)
+    mb = deduce_closed_loop(mb)
     p2 = time_to_print(mb)
-    print("Part 2:", p2)
-    print("8712112637 too low")
 
     print_mb(mb)
+    print("Part 1:", p1)
+    print("Part 2:", p2)
 
 
 if __name__ == "__main__":
