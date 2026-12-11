@@ -2,6 +2,8 @@ import os.path
 import os
 import sys
 from operator import lt, le, ge, gt
+from itertools import chain
+from bisect import bisect_right, bisect_left
 
 dir_path = os.path.dirname(os.path.realpath(__file__))
 sys.path.append(os.path.join(dir_path, '..', 'utils'))
@@ -36,67 +38,53 @@ def run(data: str) -> int:
 
 def reverse(software: Software) -> int:
     loc: Intervals = [(2026, 2026)]
-    for fac, x, cond in software[::-1]:
+    for fac, x, cond in reversed(software):
         if cond:
             ineq, y = cond
             loc = add_with_conditional(loc, fac, x, ineq, y)
         else:
             loc = add_to_intervals(loc, x, fac)
-
     res = sum(b-a+1 for a, b in loc)
     return res
 
 
 def add_with_conditional(intervals: Intervals, fac: int, x: int, ineq: str, y: int) -> Intervals:
-    opp = ">=" if ineq == "<" else "<="
 
     add = add_to_intervals(intervals, x, fac)
     with_cond = apply_condition(add, ineq, y)
+
+    opp = ">=" if ineq == "<" else "<="
     with_opp_cond = apply_condition(intervals, opp, y)
 
-    res = union_intervals(with_cond + with_opp_cond)
+    res = union_intervals(with_cond, with_opp_cond)
 
     return res
 
 
 def apply_condition(intervals: Intervals, ineq: str, y: int) -> Intervals:
-    res = []
+    # might be bisect_right for some cases
+    i = bisect_left(intervals, y, key=lambda x: x[0])
+    k = bisect_left(intervals, y, key=lambda x: x[1])
     if ineq == "<":
-        for interval in intervals:
-            if interval[0] >= y:
-                break
-            if interval[1] < y:
-                res.append(interval)
-                continue
-            # start < y and stop >= y
-            res.append((interval[0], y-1))
-    elif ineq == ">=":
-        for interval in intervals:
-            if interval[1] < y:
-                continue
-            if interval[0] >= y:
-                res.append(interval)
-                continue
-            # start < y and stop >= y
-            res.append((y, interval[1]))
-    elif ineq == ">":
-        for interval in intervals:
-            if interval[1] <= y:
-                continue
-            if interval[0] > y:
-                res.append(interval)
-                continue
-            # start <= y and stop > y
-            res.append((y+1, interval[1]))
+        res = intervals[:k]
+        if i - k == 1:
+            cut = (intervals[k][0], y-1)
+            res.append(cut)
     elif ineq == "<=":
-        for interval in intervals:
-            if interval[0] > y:
-                continue
-            if interval[1] <= y:
-                res.append(interval)
-                continue
-            # start <= y and stop > y
-            res.append((interval[0], y))
+        res = intervals[:k]
+        if i - k == 1:
+            cut = (intervals[k][0], y)
+            res.append(cut)
+    elif ineq == ">":
+        res = intervals[i:]
+        if i - k == 1:
+            cut = (y+1, intervals[k][1])
+            res = [cut] + res
+    elif ineq == ">=":
+        res = intervals[i:]
+        if i - k == 1:
+            cut = (y, intervals[k][1])
+            res = [cut] + res
     else:
         raise NotImplementedError
 
@@ -104,40 +92,45 @@ def apply_condition(intervals: Intervals, ineq: str, y: int) -> Intervals:
 
 
 def add_to_intervals(intervals: Intervals, x: int, fac: int) -> Intervals:
-    res = []
-    for interval in intervals:
-        left, right = fac*(interval[0] - x), fac*(interval[1] - x)
-        if left <= right:
-            res.append((left, right))
-        else:
-            res.append((right, left))
-    if fac == -1:
-        res = union_intervals(res)
-
+    if fac == 1:
+        res = [(inter[0] - x, inter[1] - x) for inter in intervals]
+    else:  # fac == -1
+        # union and sort not necessary
+        res = [(x - inter[1], x - inter[0]) for inter in reversed(intervals)]  # mind the reversed
     return res
 
 
-def union_intervals(intervals: Intervals) -> Intervals:
-    if len(intervals) < 2:
-        return intervals
+def union_intervals(inter1: Intervals, inter2: Intervals) -> Intervals:
+
+    if len(inter1) == 0:
+        return inter2
+    if len(inter2) == 0:
+        return inter1
+    if len(inter1) + len(inter2) == 1:
+        return inter1 + inter2
+
+    # no need to sort (it already is), but order is important
+    if inter1[0][0] > inter2[0][0]:
+        inter1, inter2 = inter2, inter1
+
     done: Intervals = []
-    intervals.sort(reverse=True)
-    i1 = intervals.pop()
-    while intervals:
-        i2 = intervals.pop()
+    q = chain(inter1, inter2)
+    i1 = next(q)
+    try:
+        while q:
+            i2 = next(q)
 
-        # its sorted: i1.start <= i2.start
-        if i2[0] - i1[1] <= 1:
-            merged = (i1[0], max(i1[1], i2[1]))
-            i1 = merged
-        else:  # disjoint
-            done.append(i1)
-            i1 = i2
+            # its sorted: i1.start <= i2.start
+            if i2[0] - i1[1] <= 1:
+                merged = (i1[0], max(i1[1], i2[1]))
+                i1 = merged
+            else:  # disjoint
+                done.append(i1)
+                i1 = i2
 
-        if len(intervals) == 0:
-            # leftover
-            done.append(i1)
-            break
+    except StopIteration:
+        # leftover
+        done.append(i1)
 
     return done
 
