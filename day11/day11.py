@@ -79,12 +79,12 @@ def apply_condition(intervals: Intervals, ineq: str, y: int) -> Intervals:
         res = intervals[i:]
         if i - k == 1:
             cut = (y+1, intervals[k][1])
-            res = [cut] + res
+            res.insert(0, cut)
     elif ineq == ">=":
         res = intervals[i:]
         if i - k == 1:
             cut = (y, intervals[k][1])
-            res = [cut] + res
+            res.insert(0, cut)
     else:
         raise NotImplementedError
 
