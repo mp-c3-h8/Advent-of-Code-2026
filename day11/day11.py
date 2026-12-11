@@ -2,32 +2,26 @@ import os.path
 import os
 import sys
 from operator import lt, le, ge, gt
-from typing import Any, Callable
 
 dir_path = os.path.dirname(os.path.realpath(__file__))
 sys.path.append(os.path.join(dir_path, '..', 'utils'))
 from utils import timed  # noqa
 
-type Instruction = tuple[int, int, Any, int | None]
+type Instruction = tuple[int, int, tuple[str, int] | None]
 type Software = list[Instruction]
+type Interval = tuple[int, int]
+type Intervals = list[Interval]
 
 
 def parse(data: str) -> Software:
     res = []
     for line in data.splitlines():
         fac = 1
-        ineq, y = None, None
-        arr = line.split()
-        if arr[2] == "acc":
-            x = int(arr[4])
-        else:
-            fac = -1 if arr[3] == "-" else 1
-            x = int(arr[2])
-        if len(arr) > 5:
-            y = int(arr[-1])
-            ineq = lt if arr[-2] == "<" else gt
-
-        res.append((fac, x, ineq, y))
+        a, b, c, *rest = line.split()[2:]
+        x = int(c) if a == "acc" else int(a)
+        fac = -1 if b == "-" else 1
+        cond = (rest[-2], int(rest[-1])) if rest else None
+        res.append((fac, x, cond))
     return res
 
 
@@ -41,21 +35,20 @@ def run(data: str) -> int:
 
 
 def reverse(software: Software) -> int:
-    loc = [range(2026, 2026)]  # [a,b] type intervals
-    i = 0
-    for fac, x, ineq, y in software[::-1]:
-        i += 1
-        if ineq is not None and y is not None:
+    loc: Intervals = [(2026, 2026)]
+    for fac, x, cond in software[::-1]:
+        if cond:
+            ineq, y = cond
             loc = add_with_conditional(loc, fac, x, ineq, y)
         else:
             loc = add_to_intervals(loc, x, fac)
 
-    print(loc)
-    return sum(i.stop-i.start+1 for i in loc)
+    res = sum(b-a+1 for a, b in loc)
+    return res
 
 
-def add_with_conditional(intervals: list[range], fac: int, x: int, ineq: Any, y: int) -> list[range]:
-    opp = ge if ineq == lt else le
+def add_with_conditional(intervals: Intervals, fac: int, x: int, ineq: str, y: int) -> Intervals:
+    opp = ">=" if ineq == "<" else "<="
 
     add = add_to_intervals(intervals, x, fac)
     with_cond = apply_condition(add, ineq, y)
@@ -66,84 +59,82 @@ def add_with_conditional(intervals: list[range], fac: int, x: int, ineq: Any, y:
     return res
 
 
-def apply_condition(intervals: list[range], ineq: Any, y: int) -> list[range]:
+def apply_condition(intervals: Intervals, ineq: str, y: int) -> Intervals:
     res = []
-    if ineq == lt:
+    if ineq == "<":
         for interval in intervals:
-            if interval.start >= y:
-                continue
-            if interval.stop < y:
+            if interval[0] >= y:
+                break
+            if interval[1] < y:
                 res.append(interval)
                 continue
             # start < y and stop >= y
-            res.append(range(interval.start, y-1))
-    elif ineq == ge:
+            res.append((interval[0], y-1))
+    elif ineq == ">=":
         for interval in intervals:
-            if interval.stop < y:
+            if interval[1] < y:
                 continue
-            if interval.start >= y:
+            if interval[0] >= y:
                 res.append(interval)
                 continue
             # start < y and stop >= y
-            res.append(range(y, interval.stop))
-    elif ineq == gt:
+            res.append((y, interval[1]))
+    elif ineq == ">":
         for interval in intervals:
-            if interval.stop <= y:
+            if interval[1] <= y:
                 continue
-            if interval.start > y:
+            if interval[0] > y:
                 res.append(interval)
                 continue
             # start <= y and stop > y
-            res.append(range(y+1, interval.stop))
-    elif ineq == le:
+            res.append((y+1, interval[1]))
+    elif ineq == "<=":
         for interval in intervals:
-            if interval.start > y:
+            if interval[0] > y:
                 continue
-            if interval.stop <= y:
+            if interval[1] <= y:
                 res.append(interval)
                 continue
             # start <= y and stop > y
-            res.append(range(interval.start, y))
+            res.append((interval[0], y))
     else:
         raise NotImplementedError
 
-    print(ineq, y, intervals, res)
     return res
 
 
-def add_to_intervals(intervals: list[range], x: int, fac: int) -> list[range]:
+def add_to_intervals(intervals: Intervals, x: int, fac: int) -> Intervals:
     res = []
     for interval in intervals:
-
-        # TODO: fac diktiert ob umdrehen?!
-
-        left, right = fac*(interval.start - x), fac*(interval.stop - x)
+        left, right = fac*(interval[0] - x), fac*(interval[1] - x)
         if left <= right:
-            res.append(range(left, right))
+            res.append((left, right))
         else:
-            res.append(range(right, left))
+            res.append((right, left))
+    if fac == -1:
+        res = union_intervals(res)
 
-    return union_intervals(res)
+    return res
 
 
-def union_intervals(intervals: list[range]) -> list[range]:
+def union_intervals(intervals: Intervals) -> Intervals:
     if len(intervals) < 2:
         return intervals
-    done: list[range] = []
-    q = sorted(intervals, key=lambda x: (x.start, x.stop), reverse=True)
-    i1 = q.pop()
-    while q:
-        i2 = q.pop()
+    done: Intervals = []
+    intervals.sort(reverse=True)
+    i1 = intervals.pop()
+    while intervals:
+        i2 = intervals.pop()
 
         # its sorted: i1.start <= i2.start
-        if i2.start - i1.stop <= 1:
-            merged = range(i1.start, max(i1.stop, i2.stop))
+        if i2[0] - i1[1] <= 1:
+            merged = (i1[0], max(i1[1], i2[1]))
             i1 = merged
         else:  # disjoint
             done.append(i1)
             i1 = i2
 
-        if len(q) == 0:
+        if len(intervals) == 0:
             # leftover
             done.append(i1)
             break
