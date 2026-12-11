@@ -1,7 +1,6 @@
 import os.path
 import os
 import sys
-from operator import lt, le, ge, gt
 from itertools import chain
 from bisect import bisect_right, bisect_left
 
@@ -113,26 +112,15 @@ def union_intervals(inter1: Intervals, inter2: Intervals) -> Intervals:
     if inter1[0][0] > inter2[0][0]:
         inter1, inter2 = inter2, inter1
 
-    done: Intervals = []
-    q = chain(inter1, inter2)
-    i1 = next(q)
-    try:
-        while q:
-            i2 = next(q)
+    # there can only be one overlap
+    i1 = inter1[-1]
+    i2 = inter2[0]
 
-            # its sorted: i1.start <= i2.start
-            if i2[0] - i1[1] <= 1:
-                merged = (i1[0], max(i1[1], i2[1]))
-                i1 = merged
-            else:  # disjoint
-                done.append(i1)
-                i1 = i2
-
-    except StopIteration:
-        # leftover
-        done.append(i1)
-
-    return done
+    if i2[0] - i1[1] <= 1:
+        merged = (i1[0], max(i1[1], i2[1]))
+        return inter1[:-1] + [merged] + inter2[1:]
+    else:
+        return inter1 + inter2
 
 
 @timed("All")
