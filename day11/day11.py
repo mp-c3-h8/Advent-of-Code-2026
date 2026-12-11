@@ -62,24 +62,30 @@ def add_with_conditional(intervals: Intervals, fac: int, x: int, ineq: str, y: i
 
 def apply_condition(intervals: Intervals, ineq: str, y: int) -> Intervals:
     # might be bisect_right for some cases
-    i = bisect_left(intervals, y, key=lambda x: x[0])
-    k = bisect_left(intervals, y, key=lambda x: x[1])
     if ineq == "<":
+        i = bisect_left(intervals, y, key=lambda x: x[0])
+        k = bisect_left(intervals, y, key=lambda x: x[1])
         res = intervals[:k]
         if i - k == 1:
             cut = (intervals[k][0], y-1)
             res.append(cut)
     elif ineq == "<=":
+        i = bisect_right(intervals, y, key=lambda x: x[0])
+        k = bisect_right(intervals, y, key=lambda x: x[1])
         res = intervals[:k]
         if i - k == 1:
             cut = (intervals[k][0], y)
             res.append(cut)
     elif ineq == ">":
+        i = bisect_right(intervals, y, key=lambda x: x[0])
+        k = bisect_right(intervals, y, key=lambda x: x[1])
         res = intervals[i:]
         if i - k == 1:
             cut = (y+1, intervals[k][1])
             res.insert(0, cut)
     elif ineq == ">=":
+        i = bisect_left(intervals, y, key=lambda x: x[0])
+        k = bisect_left(intervals, y, key=lambda x: x[1])
         res = intervals[i:]
         if i - k == 1:
             cut = (y, intervals[k][1])
