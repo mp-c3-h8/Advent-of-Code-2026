@@ -22,7 +22,6 @@ type Rooms = dict[RoomName, Room]
 
 N, E, S, W = [(-1, 0), (0, 1), (1, 0), (0, -1)]
 DIRS = [N, E, S, W]
-OPP = {N: S, S: N, E: W, W: E}
 
 
 class Room:
@@ -136,7 +135,7 @@ def solve(rooms: Rooms) -> int | float:
                             ny = (n_lpos[0] + n_dir[0]) % fac
                             nx = (n_lpos[1] + n_dir[1]) % fac
                             nei_pos, nei_name = neighbor
-                            opp = OPP[n_dir]
+                            opp = (-n_dir[0], -n_dir[1])
                             if (ny, nx) not in rooms[nei_name].access[opp]:
                                 continue
 
