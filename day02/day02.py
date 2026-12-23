@@ -33,9 +33,24 @@ def travel_distance(data: str) -> int:
 
 
 def longest_distance(data: str) -> int:
+    waypoints = list("roygbv")
     counter = Counter(data)
-    print(counter)
-    return 0
+    n = len(waypoints)
+    m = len(counter)
+    cur = "r"
+    res = 0
+    for _ in range(m):
+        idx = waypoints.index(cur)
+        for k in range(n):
+            nxt = waypoints[idx]
+            if nxt in counter:
+                res += (n-k) + (counter[nxt]-1) * n
+                cur = nxt
+                del counter[nxt]
+                break
+            else:
+                idx = (idx-1) % n
+    return res
 
 
 @timed("All")
