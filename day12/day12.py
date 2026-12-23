@@ -162,10 +162,7 @@ def solve(rooms: Rooms) -> int | float:
     res = res[W]
 
     min_steps = float("inf")
-    for r in res:
-        for d, pos, steps in rooms["T"].dists[r]:
-            if d == E:
-                min_steps = min(min_steps, steps)
+    min_steps = min(min(min_steps, *(steps for d, pos, steps in rooms["T"].dists[r] if d == E)) for r in res)
 
     return min_steps
 
